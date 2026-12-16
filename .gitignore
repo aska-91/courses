@@ -1,0 +1,23 @@
+# Dépendances et builds
+node_modules/
+dist/
+dev-dist/
+coverage/
+*.tsbuildinfo
+
+# Environnement — ne jamais committer de secrets
+.env
+.env.*
+!.env.example
+
+# Supabase (état local du CLI)
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+
+# Éditeurs / OS
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
