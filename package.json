@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:db": "bash supabase/tests/run.sh"
+    "test:db": "bash supabase/tests/run.sh",
+    "test:integration": "vitest run src/sync/supabase.integration.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
