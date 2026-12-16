@@ -1,3 +1,4 @@
+import Dexie from 'dexie';
 import type { CoursesDB, OutboxEntry, Row } from './db';
 import { SERVER_FIELDS, type SyncedRow, type SyncedTable, type SyncedTables } from './types';
 import { valuesEqual } from '@/sync/merge';
@@ -24,6 +25,14 @@ export class LocalRepo {
     private readonly onLocalChange: () => void = () => {},
   ) {}
 
+  /**
+   * Prévient l'application (compteurs, envoi différé) HORS de toute
+   * transaction en cours : l'écouteur peut lire d'autres tables.
+   */
+  private notify(): void {
+    Dexie.ignoreTransaction(() => this.onLocalChange());
+  }
+
   async insert<T extends SyncedTable>(
     table: T,
     values: Omit<SyncedTables[T], keyof SyncedRow> & Partial<Pick<SyncedRow, 'id'>>,
@@ -41,16 +50,17 @@ export class LocalRepo {
     } as unknown as SyncedTables[T];
     await this.db.transaction('rw', [this.db.syncedTable(table), this.db.outbox], async () => {
       await this.db.syncedTable(table).add(row as unknown as Row);
-      await this.db.outbox.add({
+      const entry: OutboxEntry = {
         kind: 'insert',
         table,
         rowId: row.id,
         row: row as unknown as Row,
         createdAt: now,
         attempts: 0,
-      });
+      };
+      await this.db.outbox.add(entry);
     });
-    this.onLocalChange();
+    this.notify();
     return row;
   }
 
@@ -87,7 +97,7 @@ export class LocalRepo {
       await this.db.outbox.add(entry);
       return true;
     });
-    if (changed) this.onLocalChange();
+    if (changed) this.notify();
     return changed;
   }
 
@@ -118,9 +128,10 @@ export class LocalRepo {
       [this.db.outbox, ...tables.map((t) => this.db.syncedTable(t))],
       async () => {
         await applyLocally();
-        await this.db.outbox.add({ kind: 'rpc', fn, args, overlays, createdAt: nowIso(), attempts: 0 });
+        const entry: OutboxEntry = { kind: 'rpc', fn, args, overlays, createdAt: nowIso(), attempts: 0 };
+        await this.db.outbox.add(entry);
       },
     );
-    this.onLocalChange();
+    this.notify();
   }
 }
