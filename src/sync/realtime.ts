@@ -23,7 +23,14 @@ export function subscribeHousehold(
   }
   channel = channel
     .on('postgres_changes', { event: '*', schema: 'public', table: 'household_members', filter: `household_id=eq.${householdId}` }, onChange)
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'households', filter: `id=eq.${householdId}` }, onChange);
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'households', filter: `id=eq.${householdId}` }, onChange)
+    // « SUBSCRIBED » arrive avant que l'écoute PostgreSQL soit réellement
+    // active (quelques secondes plus tard sur un serveur qui démarre) : une
+    // modification faite entre les deux ne produit aucun événement. On
+    // rattrape donc aussi quand le serveur confirme l'écoute.
+    .on('system', {}, (payload: { extension?: string; status?: string }) => {
+      if (payload.extension === 'postgres_changes' && payload.status === 'ok') onChange();
+    });
   channel.subscribe((status) => {
     onStatus?.(status === 'SUBSCRIBED');
     // À la (re)connexion, rattraper ce qui a pu être manqué.
